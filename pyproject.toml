@@ -1,0 +1,16 @@
+[project]
+name = "distristore"
+version = "0.1.0"
+description = "DistriStore: purwarupa Distributed File Storage (RPC, Chord, MPI, LRU+Lease)"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 120
+markers = [
+  "unit: tes unit cepat",
+  "integration: butuh proses/socket nyata",
+  "fault: injeksi kegagalan",
+  "mpi: butuh mpiexec + mpi4py",
+  "slow: tes lambat (waktu nyata)",
+]

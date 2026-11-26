@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id" style="color-scheme: dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DistriStore</title>
+<meta name="theme-color" content="#11151a">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#files">Lewati ke panel berkas</a>
+
+<header class="top" aria-label="Telemetri">
+  <h1>DistriStore</h1>
+  <dl class="stats">
+    <div><dt>Master</dt><dd id="t-master" class="st st-down">Offline</dd></div>
+    <div><dt>Ping</dt><dd id="t-ping">-</dd></div>
+    <div><dt>Nodes up</dt><dd id="t-nodes">-</dd></div>
+    <div><dt>Cache</dt><dd><span id="t-cache">-</span> <span class="bar" aria-hidden="true"><i id="t-cache-bar"></i></span></dd></div>
+    <div><dt>Hit ratio</dt><dd id="t-hit">-</dd></div>
+    <div><dt>MPI</dt><dd id="t-mpi" class="st st-down">down</dd></div>
+  </dl>
+  <ul id="t-chips" class="chips" aria-label="Status node"></ul>
+</header>
+
+<main class="grid">
+  <div class="col">
+    <section id="files" aria-labelledby="h-up">
+      <h2 id="h-up">Unggah berkas</h2>
+      <form id="up-form" class="row">
+        <label for="up-file">Berkas (maks 10 MiB)</label>
+        <input id="up-file" name="file" type="file" required>
+        <button class="btn primary" type="submit">Upload</button>
+      </form>
+      <p id="up-status" class="note" role="status"></p>
+      <div id="up-result" hidden></div>
+    </section>
+
+    <section aria-labelledby="h-dl">
+      <h2 id="h-dl">Cari dan unduh berdasarkan ID</h2>
+      <form id="dl-form" class="row">
+        <label for="dl-id">File ID (40 hex)</label>
+        <input id="dl-id" name="file_id" placeholder="mis. 3f786850e387550fdab836ed7e6dc881de23001b…" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="40" pattern="[0-9a-fA-F]{40}" required>
+        <button class="btn primary" type="submit">Download</button>
+      </form>
+      <p id="dl-status" class="note" role="status"></p>
+      <div id="dl-error" class="err-panel" role="alert" hidden></div>
+      <div id="dl-result" hidden></div>
+    </section>
+
+    <section aria-labelledby="h-idx">
+      <h2 id="h-idx">Indeks metadata</h2>
+      <div class="row">
+        <button id="idx-refresh" class="btn" type="button">Refresh</button>
+        <span id="idx-note" class="note" role="status"></span>
+      </div>
+      <div class="scroll">
+        <table>
+          <caption class="sr">Daftar berkas di semua node</caption>
+          <thead><tr><th scope="col">Nama</th><th scope="col">File ID</th><th scope="col">Key K</th><th scope="col">Node</th><th scope="col">Ukuran</th></tr></thead>
+          <tbody id="idx-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-jobs">
+      <h2 id="h-jobs">Batch jobs</h2>
+      <div class="row">
+        <button class="btn" type="button" data-job="verify_checksum">Verifikasi checksum semua berkas</button>
+        <button class="btn" type="button" data-job="size_index">Hitung indeks ukuran</button>
+      </div>
+      <div id="job-box" hidden>
+        <p id="job-line" class="note" role="status"></p>
+        <progress id="job-bar" max="100" value="0"></progress>
+        <pre id="job-result"></pre>
+      </div>
+    </section>
+  </div>
+
+  <section class="col mon" aria-labelledby="h-mon">
+    <h2 id="h-mon">Monitor live</h2>
+    <div class="row">
+      <span id="mon-state" class="st st-down" role="status">stream terputus</span>
+      <button id="mon-pause" class="btn" type="button" aria-pressed="false">Pause</button>
+      <button id="mon-clear" class="btn" type="button">Clear</button>
+    </div>
+    <fieldset class="filters">
+      <legend>Tampilkan</legend>
+      <label><input type="checkbox" data-fam="rpc" checked> rpc</label>
+      <label><input type="checkbox" data-fam="dht" checked> dht</label>
+      <label><input type="checkbox" data-fam="cache" checked> cache</label>
+      <label><input type="checkbox" data-fam="node" checked> node</label>
+      <label><input type="checkbox" data-fam="job" checked> job</label>
+      <label><input type="checkbox" data-fam="file" checked> file</label>
+    </fieldset>
+    <div id="mon-view" class="term" tabindex="0" role="log" aria-label="Log event live"></div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
