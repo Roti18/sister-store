@@ -44,3 +44,9 @@
 
 ## Asumsi
 Semua node di localhost pada port berbeda. Tanpa replikasi: node mati berarti berkas tidak tersedia (503).
+
+## Tambahan 2026-11-27 (selaras panduan DistriSearch v2.0)
+- **REST tambahan:** `GET /api/v1/search?q=`, `DELETE /api/v1/files/{id}`, `DELETE /api/v1/jobs/{id}`, Conditional GET (`ETag`, `If-Modified-Since`).
+- **MPI:** `Bcast` (parameter job), `Scatter`/`Gather`, `Reduce` (jumlah berkas), `Isend`/`Irecv`. Studi kasus: verifikasi checksum dan indeks ukuran (pengganti PageRank, sengaja).
+- **Penamaan:** berstruktur (path REST), flat (Chord), berbasis atribut tidak diimplementasikan (pengembangan lanjutan).
+- **Deployment:** 1 node per laptop (`docs/MULTI_LAPTOP.md`).

@@ -3,6 +3,10 @@
 Purwarupa Distributed File Storage (Sistem Terdistribusi, Semester 5): RPC buatan sendiri di atas TCP, Chord DHT, MPI, LRU Cache + Lease.
 Spesifikasi lengkap ada di `promt/` (mulai dari `00_global_contract.md`).
 
+## Ringkasan dan kinerja
+Naskah presentasi lengkap (komponen, alur, angka kinerja nyata, demo kill node, batasan): [`docs/PRESENTASI.md`](docs/PRESENTASI.md).
+Hasil tes terakhir: 129 lulus, 2 di-skip (MPI, `mpiexec` tidak ada), 0 gagal. Cache hit p99 sekitar 0,15 ms; sekitar 315 - 366 req/s pada load test lokal.
+
 ## Quickstart
 Semua instalasi Python hanya di `.venv` (dijaga `venv_guard`).
 
@@ -14,6 +18,12 @@ python scripts/setup_env.py                                        # buat .venv 
 .venv\Scripts\python.exe scripts/launch_cluster.py stop
 ```
 Linux/macOS: ganti `.venv\Scripts\python.exe` dengan `.venv/bin/python`.
+
+## Banyak laptop
+Panduan lengkap: [`docs/MULTI_LAPTOP.md`](docs/MULTI_LAPTOP.md). Satu node per laptop dengan `DS_HOST` (IP LAN) + `--join`; Master memakai `DS_NODES`.
+
+## REST API
+`POST/GET/DELETE /api/v1/files[/{id}]` (GET mendukung ETag/`If-None-Match`), `GET /api/v1/files`, `GET /api/v1/search?q=`, `POST/GET/DELETE /api/v1/jobs[/{id}]` (GET mendukung `If-Modified-Since`), `/telemetry`, `/metrics`, `/events` (SSE).
 
 ## Demo kill node
 ```
