@@ -35,8 +35,9 @@ class StorageNode:
         self.rpc = RpcClient(cfg)
         self.chord = ChordNode(cfg, self.ref, self.rpc)
         handlers = self.chord.handlers()
-        handlers.update({M.STORE_FILE.id: self.h_store, M.RETRIEVE_FILE.id: self.h_retrieve, M.LIST_FILES.id: self.h_list})
-        self.server = RpcServer(cfg.host, self.port, handlers, cfg, self.dedup, fault_hooks)
+        handlers.update({M.STORE_FILE.id: self.h_store, M.RETRIEVE_FILE.id: self.h_retrieve, M.LIST_FILES.id: self.h_list,
+                         M.DELETE_FILE.id: self.h_delete})
+        self.server = RpcServer(cfg.bind, self.port, handlers, cfg, self.dedup, fault_hooks)
 
     # ---- handlers ----
     def h_store(self, file_id, key, filename, sha256, payload):
@@ -62,6 +63,11 @@ class StorageNode:
         meta, data = self.store.get(file_id)
         log.info("RETRIEVE %s %d B %.1f ms", file_id[:8], len(data), (time.perf_counter() - t0) * 1000)
         return {"filename": meta["filename"], "sha256": meta["sha256"], "size": len(data), "payload": data}
+
+    def h_delete(self, file_id):
+        self.store.delete(file_id)
+        log.info("DELETE %s", file_id[:8])
+        return {"deleted": True}
 
     def h_list(self):
         return [{"file_id": m["file_id"], "key": m["key"], "filename": m["filename"], "size": m["size"],

@@ -40,7 +40,7 @@ def test_merge_results():
 
 def test_mpi_source_uses_required_calls():
     src = "\n".join(p.read_text(encoding="utf-8").lower() for p in (ROOT / "distristore" / "mpi").glob("*.py"))
-    for call in ("isend", "irecv", "scatter", "gather"):
+    for call in ("isend", "irecv", "scatter", "gather", "bcast", "reduce"):
         assert call in src
     assert "multiprocessing" not in src
 
@@ -86,9 +86,9 @@ def test_mpi_functional_and_log(tmp_path):
         r, ms = post_job(c, "verify_checksum")
         assert r.status_code == 202 and r.json()["mode"] == "mpi" and ms < 100 + 400
         j = finish(c, r.json()["job_id"])
-        assert j["result"]["checked"] == 30
+        assert j["result"]["checked"] == 30 and j["result"]["mpi"]["files_reduced"] == 30
         log = (tmp_path / "logs" / "mpi_rank0.log").read_text()
-        for w in ("MPI Isend", "MPI Irecv", "MPI Scatter", "MPI Gather"):
+        for w in ("MPI Isend", "MPI Irecv", "MPI Bcast", "MPI Scatter", "MPI Gather", "MPI Reduce"):
             assert w in log
         r2, _ = post_job(c, "size_index")  # dua job berurutan, tanpa deadlock
         r3, _ = post_job(c, "size_index")

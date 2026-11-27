@@ -1,6 +1,7 @@
 """Blueprint HTTP tipis: parsing request -> service -> serialisasi (kontrak §7)."""
 from __future__ import annotations
 
+from email.utils import formatdate, parsedate_to_datetime
 from urllib.parse import quote
 
 from flask import Blueprint, Response, current_app, jsonify, render_template, request
@@ -32,12 +33,25 @@ def upload():
 @bp.get("/api/v1/files/<file_id>")
 def download(file_id: str):
     meta, data = _ds()["service"].download(file_id)
+    etag = f'"{meta["sha256"]}"'  # Conditional GET: isi berkas = sha256, jadi ETag kuat
+    if etag in (request.headers.get("If-None-Match") or "").replace("W/", "").split(", "):
+        return Response(status=304, headers={"ETag": etag, "X-Resolve-Source": meta["source"]})
     name = meta["filename"]
     ascii_name = name.encode("ascii", "replace").decode().replace('"', "_").replace("?", "_")
     return Response(data, mimetype="application/octet-stream", headers={
         "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}",
         "X-Resolve-Source": meta["source"], "X-Resolve-Time-Ms": f"{meta['resolve_ms']:.2f}",
-        "X-DHT-Hops": str(meta["hops"]), "X-Checksum-SHA256": meta["sha256"], "X-Served-By-Node": str(meta["node_id"])})
+        "ETag": etag, "X-DHT-Hops": str(meta["hops"]), "X-Checksum-SHA256": meta["sha256"], "X-Served-By-Node": str(meta["node_id"])})
+
+
+@bp.delete("/api/v1/files/<file_id>")
+def delete_file(file_id: str):
+    return jsonify(_ds()["service"].delete(file_id))
+
+
+@bp.get("/api/v1/search")
+def search():
+    return jsonify(_ds()["service"].search(request.args.get("q", "")))
 
 
 @bp.get("/api/v1/files")
@@ -57,6 +71,26 @@ def job_status(job_id: str):
     job = _ds()["jobs"].get(job_id)
     if job is None:
         raise NotFound("job tidak ditemukan")
+    # Conditional GET: job selesai tidak berubah lagi, jadi If-Modified-Since cukup
+    if job.finished_at:
+        lm = formatdate(job.finished_at, usegmt=True)
+        ims = request.headers.get("If-Modified-Since")
+        try:
+            if ims and parsedate_to_datetime(ims).timestamp() >= int(job.finished_at):
+                return Response(status=304, headers={"Last-Modified": lm})
+        except (TypeError, ValueError):
+            pass
+        resp = jsonify(job.to_dict())
+        resp.headers["Last-Modified"] = lm
+        return resp
+    return jsonify(job.to_dict())
+
+
+@bp.delete("/api/v1/jobs/<job_id>")
+def cancel_job(job_id: str):
+    job = _ds()["jobs"].cancel(job_id)
+    if job is None:
+        raise NotFound("job tidak ditemukan")
     return jsonify(job.to_dict())
 
 
@@ -65,7 +99,7 @@ def telemetry():
     d = _ds()
     nodes = d["registry"].snapshot()
     cs = d["cache"].stats()
-    return jsonify({"master": "up", "nodes": [{"id": n["id"], "port": n["port"], "up": n["up"]} for n in nodes],
+    return jsonify({"master": "up", "nodes": [{"id": n["id"], "host": n["host"], "port": n["port"], "up": n["up"]} for n in nodes],
                     "nodes_up": sum(1 for n in nodes if n["up"]), "cache": {"size": cs.size, "capacity": cs.capacity},
                     "coordinator": "up" if d["jobs"].coordinator_up else "down"})
 

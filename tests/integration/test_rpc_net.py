@@ -90,7 +90,7 @@ def test_timeout_matches_retries(cfg):
 def test_dead_node_connection_error_fast(cfg):
     port = find_free_block(1)
     t0 = time.perf_counter()
-    with pytest.raises(RpcConnectionError):
+    with pytest.raises((RpcConnectionError, RpcTimeout)):  # Windows bisa timeout, Linux refused
         RpcClient(cfg).call("127.0.0.1", port, M.PING)
     assert time.perf_counter() - t0 < 3
 

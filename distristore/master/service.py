@@ -165,6 +165,44 @@ class FileService:
         return ({"filename": r["filename"], "sha256": r["sha256"], "size": len(data), "source": res.source,
                  "resolve_ms": res.ms, "hops": res.hops, "node_id": res.node.node_id}, data)
 
+    def delete(self, file_id: str) -> dict:
+        if not _HEX40.match(file_id or ""):
+            raise BadRequest("file_id harus 40 hex huruf kecil")
+        key = key_for(file_id, self.cfg.m_bits)
+        res = self.resolve(file_id, key)
+        try:
+            self.rpc.call(res.node.host, res.node.port, M.DELETE_FILE, file_id)
+        except _DOWN:
+            raise self._node_failed(res.node) from None
+        except RpcRemoteError as e:
+            if e.status == M.Status.NOT_FOUND:
+                self.cache.invalidate(file_id)
+                raise NotFound("berkas tidak ditemukan") from None
+            raise ServiceUnavailable(e.message, res.node.node_id) from None
+        self.cache.invalidate(file_id)
+        self.events.emit("file.deleted", f"{file_id[:8]} dihapus dari node {res.node.node_id}",
+                         {"file_id": file_id, "node_id": res.node.node_id})
+        return {"file_id": file_id, "deleted": True, "node_id": res.node.node_id}
+
+    def search(self, q: str) -> dict:
+        """Cari berkas: nama persis -> resolusi via cache/Chord; selain itu pencocokan substring pada indeks semua node."""
+        q = (q or "").strip()
+        if not q:
+            raise BadRequest("parameter q kosong")
+        listing = self.list_files()
+        ql = q.lower()
+        hits = [f for f in listing["files"] if ql in f["filename"].lower() or f["file_id"].startswith(ql)]
+        exact = None
+        try:
+            fid = file_id_for(q)
+            if any(f["file_id"] == fid for f in hits):
+                r = self.resolve(fid, key_for(fid, self.cfg.m_bits))
+                exact = {"file_id": fid, "node_id": r.node.node_id, "hops": r.hops, "resolve_source": r.source,
+                         "resolve_ms": round(r.ms, 2)}
+        except ValueError:
+            pass
+        return {"query": q, "count": len(hits), "exact": exact, "files": hits, "nodes_failed": listing["nodes_failed"]}
+
     def list_files(self) -> dict:
         nodes = self.registry.up_nodes()
         out, failed = [], []

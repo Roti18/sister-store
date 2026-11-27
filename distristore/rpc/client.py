@@ -78,7 +78,7 @@ class RpcClient:
         raise exc(f"{method.name} {host}:{port}: {last}") from last
 
     def _once(self, host, port, method: Method, seq: int, body: bytes, timeout: float):
-        sock = socket.create_connection((host, port), timeout=timeout)
+        sock = socket.create_connection((host, port), timeout=min(timeout, self.cfg.connect_timeout_s))
         try:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock.settimeout(timeout)

@@ -18,13 +18,14 @@ class NodeRegistry:
     def __init__(self, cfg: Config, rpc: RpcClient, events: EventBus | None = None, interval_s: float = 3.0):
         self.cfg, self.rpc, self.events, self.interval = cfg, rpc, events, interval_s
         self._lock = threading.Lock()
-        self._nodes = [{"index": i, "host": cfg.host, "port": cfg.node_base_port + i, "id": None, "up": False}
-                       for i in range(cfg.node_count)]
+        self._nodes = [{"index": i, "host": h, "port": p, "id": None, "up": False}
+                       for i, (h, p) in enumerate(cfg.node_addrs)]
         self._rr = 0
         self._stop = threading.Event()
 
-    def _find(self, port: int):
-        return next((n for n in self._nodes if n["port"] == port), None)
+    def _find(self, port: int, host: str | None = None):
+        # multi-laptop: port sama (8001) di host berbeda, jadi cocokkan host juga bila diketahui
+        return next((n for n in self._nodes if n["port"] == port and (host is None or n["host"] == host)), None)
 
     def _set(self, n: dict, up: bool, node_id: int | None = None) -> None:
         with self._lock:
@@ -34,8 +35,8 @@ class NodeRegistry:
                 n["id"] = node_id
             nid = n["id"]
         if changed and self.events:
-            self.events.emit("node.up" if up else "node.down", f"node {nid} :{n['port']} {'up' if up else 'down'}",
-                             {"node_id": nid, "port": n["port"]})
+            self.events.emit("node.up" if up else "node.down", f"node {nid} {n['host']}:{n['port']} {'up' if up else 'down'}",
+                             {"node_id": nid, "host": n["host"], "port": n["port"]})
 
     def check_all(self) -> None:
         for n in list(self._nodes):
@@ -46,8 +47,9 @@ class NodeRegistry:
                 self._set(n, False)
 
     def mark_down(self, ref_or_port) -> int | None:
+        host = ref_or_port.host if isinstance(ref_or_port, NodeRef) else None
         port = ref_or_port.port if isinstance(ref_or_port, NodeRef) else int(ref_or_port)
-        n = self._find(port)
+        n = self._find(port, host)
         if n:
             self._set(n, False)
             return n["id"]

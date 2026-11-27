@@ -29,7 +29,7 @@ class Coordinator:
         self.q: queue.Queue = queue.Queue()
         self.stop = threading.Event()
         dedup = DedupTable(cfg.dedup_max_entries, cfg.dedup_ttl_s)
-        self.server = RpcServer(cfg.host, cfg.coord_port, {
+        self.server = RpcServer(cfg.bind, cfg.coord_port, {
             M.PING.id: lambda: {"node_id": 0}, M.JOB_SUBMIT.id: self.h_submit, M.JOB_STATUS.id: self.h_status}, cfg, dedup)
         self._progress_req = None
 
@@ -84,6 +84,8 @@ class Coordinator:
                 log.info("MPI Isend -> rank %d tag=JOB job=%s", r, job_id)
                 reqs.append(self.comm.isend(("JOB", job_id, job_type), dest=r, tag=TAG_JOB))
             MPI.Request.Waitall(reqs)
+            log.info("MPI Bcast root=0 job=%s type=%s", job_id, job_type)
+            self.comm.bcast({"job_id": job_id, "job_type": job_type, "total": len(files)}, root=0)
             log.info("MPI Scatter root=0 chunks=%s", sizes)
             self.comm.scatter([[]] + chunks, root=0)
             done = {r: 0 for r in range(1, self.size)}
@@ -105,6 +107,9 @@ class Coordinator:
             log.info("MPI Gather root=0")
             parts = self.comm.gather(None, root=0)
             result = tasks.merge_results(job_type, parts[1:])
+            reduced = self.comm.reduce(0, op=MPI.SUM, root=0)  # koordinator menyumbang 0; worker menyumbang jumlah berkasnya
+            log.info("MPI Reduce root=0 SUM=%s (diharapkan %d)", reduced, len(files))
+            result["mpi"] = {"ranks": self.size, "workers": W, "files_reduced": reduced, "chunks": sizes}
             self._set(job_id, status="done", done=len(files), progress=1.0, result=result)
         except Exception as e:
             log.exception("job %s gagal", job_id)

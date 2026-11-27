@@ -14,7 +14,7 @@ def main() -> None:
     cfg = Config.from_env()
     setup("master", cfg)
     app = create_app(cfg)
-    app.run(host=cfg.host, port=cfg.gateway_port, threaded=True, use_reloader=False)
+    app.run(host=cfg.bind, port=cfg.gateway_port, threaded=True, use_reloader=False)
 
 
 if __name__ == "__main__":

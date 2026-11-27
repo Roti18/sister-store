@@ -96,6 +96,17 @@ class BlobStore:
             raise IntegrityError("blob rusak (sha256 tidak cocok)")
         return meta, data
 
+    def delete(self, file_id: str) -> bool:
+        """Hapus berkas. meta dihapus dulu (commit marker) agar crash di tengah tidak meninggalkan berkas 'setengah ada'."""
+        self._check_id(file_id)
+        with self._lock(file_id):
+            m = self.meta / f"{file_id}.json"
+            if not m.exists():
+                raise NotFound(file_id)
+            m.unlink()
+            (self.blobs / f"{file_id}.bin").unlink(missing_ok=True)
+        return True
+
     def exists(self, file_id: str) -> bool:
         self._check_id(file_id)
         return (self.meta / f"{file_id}.json").exists() and (self.blobs / f"{file_id}.bin").exists()

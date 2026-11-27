@@ -19,6 +19,10 @@ from .service import BadRequest, FileService, ServiceUnavailable
 log = logging.getLogger("jobs")
 
 
+class _Cancelled(Exception):
+    pass
+
+
 @dataclass
 class Job:
     job_id: str
@@ -57,6 +61,16 @@ class JobManager:
         with self._lock:
             return self._jobs.get(job_id)
 
+    def cancel(self, job_id: str) -> Job | None:
+        """Batalkan job. Lokal: berhenti di berkas berikutnya. MPI: hasil dibuang (job MPI yang sudah berjalan tak bisa dihentikan)."""
+        job = self.get(job_id)
+        if job is None:
+            return None
+        if job.status in ("queued", "running"):
+            job.status, job.finished_at = "cancelled", time.time()
+            self.events.emit("job.cancelled", f"job {job_id} dibatalkan", {"job_id": job_id})
+        return job
+
     def submit(self, job_type: str) -> Job:
         if job_type not in tasks.JOB_TYPES:
             raise BadRequest(f"type harus salah satu dari {tasks.JOB_TYPES}")
@@ -85,13 +99,19 @@ class JobManager:
         job.status = "running"
 
         def prog(done: int, total: int) -> None:
+            if job.status == "cancelled":
+                raise _Cancelled()
             job.done = done
             self.events.emit("job.progress", f"job {job.job_id} {done}/{total}", {"job_id": job.job_id})
 
         try:
             job.result = tasks.process_chunk(job.type, files, self.rpc, prog)
+            if job.status == "cancelled":
+                return
             job.done, job.status = job.total, "done"
             self.events.emit("job.done", f"job {job.job_id} selesai (lokal)", {"job_id": job.job_id})
+        except _Cancelled:
+            return
         except Exception as e:
             job.status, job.error = "failed", str(e)
             self.events.emit("job.failed", f"job {job.job_id} gagal: {e}", {"job_id": job.job_id})
@@ -122,6 +142,8 @@ class JobManager:
         try:
             s = self.coord.status(j.job_id)
         except RpcError:
+            return
+        if j.status == "cancelled":
             return
         j.total = int(s.get("total", j.total) or j.total)
         j.done = int(s.get("done", j.done) or 0)

@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class Config:
-    host: str = "127.0.0.1"
+    host: str = "127.0.0.1"  # alamat yang DIIKLANKAN ke node/klien lain (di multi-laptop: IP LAN laptop ini)
+    bind_host: str = ""  # alamat listen; kosong = sama dengan host (multi-laptop: 0.0.0.0)
+    nodes: str = ""  # daftar node untuk Master: "ip:port,ip:port,..."; kosong = host:node_base_port+i
     gateway_port: int = 8080
     coord_port: int = 9000
     node_base_port: int = 8001
@@ -20,6 +22,7 @@ class Config:
     successor_list_size: int = 3
     stabilize_interval_s: float = 1.0
     rpc_timeout_s: float = 2.0
+    connect_timeout_s: float = 1.0  # Windows: connect ke port mati baru ditolak ~2 s; semua node di localhost
     rpc_retries: int = 2
     rpc_retry_backoff_s: float = 0.1
     lru_capacity: int = 1000
@@ -45,6 +48,20 @@ class Config:
 
     def with_(self, **kw) -> "Config":
         return replace(self, **kw)
+
+    @property
+    def bind(self) -> str:
+        return self.bind_host or self.host
+
+    @property
+    def node_addrs(self) -> list[tuple[str, int]]:
+        if not self.nodes.strip():
+            return [(self.host, self.node_base_port + i) for i in range(self.node_count)]
+        out = []
+        for item in self.nodes.split(","):
+            h, p = item.strip().rsplit(":", 1)
+            out.append((h, int(p)))
+        return out
 
     @property
     def space(self) -> int:

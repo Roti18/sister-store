@@ -27,6 +27,7 @@ def run() -> None:
             log.info("rank %d berhenti", rank)
             break
         _, job_id, job_type = msg
+        params = comm.bcast(None, root=0)  # parameter job disiarkan ke semua rank
         chunk = comm.scatter(None, root=0)
         pending, last = [], [0.0]
 
@@ -44,4 +45,5 @@ def run() -> None:
         if pending:
             MPI.Request.Waitall(pending)
         comm.gather(result, root=0)
-        log.info("rank %d selesai job %s (%d berkas)", rank, job_id, len(chunk))
+        comm.reduce(len(chunk), op=MPI.SUM, root=0)
+        log.info("rank %d/%d selesai job %s (%d berkas, bcast total=%s)", rank, comm.Get_size(), job_id, len(chunk), params["total"])
