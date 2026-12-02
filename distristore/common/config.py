@@ -8,6 +8,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def load_dotenv(path: Path | None = None) -> None:
+    """Baca ROOT/.env (KEY=VALUE, komentar #). Variabel environment yang sudah ada MENANG; nilai kosong dilewati.
+    DS_NO_DOTENV=1 mematikannya (dipakai tes agar .env pengembang tidak bocor)."""
+    if os.environ.get("DS_NO_DOTENV"):
+        return
+    p = path or ROOT / ".env"
+    if not p.is_file():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.split(" #", 1)[0].split("	#", 1)[0].strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip().strip("\"'")
+        if k.startswith("DS_") and v:
+            os.environ.setdefault(k, v)
+
+
 @dataclass(frozen=True)
 class Config:
     host: str = "127.0.0.1"  # alamat yang DIIKLANKAN ke node/klien lain (di multi-laptop: IP LAN laptop ini)
@@ -38,6 +56,7 @@ class Config:
 
     @classmethod
     def from_env(cls, **overrides) -> "Config":
+        load_dotenv()
         vals = {}
         for f in fields(cls):
             raw = os.environ.get("DS_" + f.name.upper())

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+
+os.environ.setdefault("DS_NO_DOTENV", "1")  # .env pengembang tidak boleh memengaruhi tes
 import random
 import shutil
 import socket
